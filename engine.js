@@ -62,11 +62,28 @@
     }
   }
 
-  function buildFilter() {
-    let chain = S.regions.map((r) => 'delogo=x=' + r.x + ':y=' + r.y + ':w=' + r.w + ':h=' + r.h).join(',');
+  function buildGraph(grain) {
     const { W, H } = videoDims();
-    if (W % 2 || H % 2) chain += ',scale=trunc(iw/2)*2:trunc(ih/2)*2';
-    return chain;
+    const odd = (W % 2 || H % 2);
+    const delogos = S.regions.map((r) => 'delogo=x=' + r.x + ':y=' + r.y + ':w=' + r.w + ':h=' + r.h).join(',');
+    const chains = ['[0:v]' + delogos + '[d]'];
+    let last = 'd';
+    if (grain > 0) {
+      const n = S.regions.length;
+      const labels = ['m'].concat(S.regions.map((_, i) => 'c' + i));
+      chains.push('[d]split=' + (n + 1) + '[' + labels.join('][') + ']');
+      S.regions.forEach((r, i) => {
+        chains.push('[c' + i + ']crop=' + r.w + ':' + r.h + ':' + r.x + ':' + r.y + ',noise=alls=' + grain + ':allf=t[g' + i + ']');
+      });
+      let prev = 'm';
+      S.regions.forEach((r, i) => {
+        chains.push('[' + prev + '][g' + i + ']overlay=' + r.x + ':' + r.y + '[o' + i + ']');
+        prev = 'o' + i;
+      });
+      last = prev;
+    }
+    chains.push(odd ? '[' + last + ']scale=trunc(iw/2)*2:trunc(ih/2)*2[v]' : '[' + last + ']null[v]');
+    return chains.join(';');
   }
 
   async function process() {
@@ -90,10 +107,12 @@
       await S.engine.writeFile(inName, await window.FFmpegUtil.fetchFile(S.file));
       if (S.cancelled) throw new DOMException('Отменено', 'AbortError');
       const q = QUALITY[D.qualitySel.value] || QUALITY.balanced;
+      const grain = parseInt(D.grainSel.value, 10) || 0;
       setProgress(0, 'Обработка: 0%');
       const execPromise = S.engine.exec([
         '-i', inName,
-        '-vf', buildFilter(),
+        '-filter_complex', buildGraph(grain),
+        '-map', '[v]', '-map', '0:a?',
         '-c:v', 'libx264', '-preset', q.preset, '-crf', String(q.crf),
         '-pix_fmt', 'yuv420p',
         '-c:a', 'aac', '-b:a', '160k',
