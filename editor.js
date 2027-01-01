@@ -3,7 +3,7 @@
 
   const {
     D, S, SIZE_WARN, setState, showError, showWarning, clearNotice,
-    fmtTime, fmtSize, videoDims,
+    fmtTime, fmtSize, videoDims, processReady,
   } = window.WM;
 
   async function handleFile(f) {
@@ -99,6 +99,7 @@
       const num = document.createElement('span');
       num.className = 'num';
       num.textContent = String(i + 1);
+      if (S.mode === 'clone' && i === 1) el.classList.add('source');
       const del = document.createElement('button');
       del.type = 'button';
       del.className = 'del';
@@ -117,7 +118,9 @@
     S.regions.forEach((r, i) => {
       const li = document.createElement('li');
       const name = document.createElement('span');
-      name.textContent = 'Область ' + (i + 1);
+      name.textContent = S.mode === 'clone'
+        ? (i === 0 ? 'Знак' : i === 1 ? 'Источник' : 'Область ' + (i + 1))
+        : 'Область ' + (i + 1);
       const dims = document.createElement('span');
       dims.className = 'dims mono';
       dims.textContent = r.w + '×' + r.h;
@@ -134,7 +137,7 @@
     });
     D.noRegions.hidden = S.regions.length > 0;
     D.clearBtn.disabled = S.regions.length === 0;
-    D.processBtn.disabled = S.state !== 'edit' || S.regions.length === 0;
+    D.processBtn.disabled = S.state !== 'edit' || !processReady();
   }
 
   function pointerToVideo(e) {
@@ -186,7 +189,7 @@
       return;
     }
     const r = normalizeRect(x, y, Math.max(w, 2), Math.max(h, 2));
-    if (r) {
+    if (r && !(S.mode === 'clone' && S.regions.length >= 2)) {
       S.regions.push(r);
       renderRegions();
     }
@@ -212,6 +215,10 @@
       parseInt(document.getElementById('mH').value, 10) || 0
     );
     if (!r) { showError('Не удалось добавить область: проверьте координаты.'); return; }
+    if (S.mode === 'clone' && S.regions.length >= 2) {
+      showError('В клон-режиме две рамки: знак и источник. Нажмите «Очистить», чтобы задать заново.');
+      return;
+    }
     clearNotice();
     S.regions.push(r);
     renderRegions();
@@ -237,6 +244,19 @@
   });
   D.seek.addEventListener('input', () => {
     D.srcVideo.currentTime = parseFloat(D.seek.value) || 0;
+  });
+
+  D.modeSel.addEventListener('change', () => {
+    S.mode = D.modeSel.value;
+    const clone = S.mode === 'clone';
+    D.grainWrap.hidden = clone;
+    D.modeHint.textContent = clone
+      ? 'Сначала выделите знак (рамка 1), затем чистую похожую область (рамка 2). Текстура источника копируется на знак каждый кадр, без «мыла» и без мерцания.'
+      : 'Заполнение знака фоном + возврат зерна против «мыла».';
+    D.drawHint.textContent = clone
+      ? 'Рамка 1 — знак, рамка 2 — чистый источник похожей текстуры (лучше того же размера). Клик по видео ставит паузу.'
+      : 'Выделяйте рамку вплотную к знаку: чем меньше область, тем чище результат. Несколько областей можно объединить. Клик по видео ставит паузу.';
+    renderRegions();
   });
 
   D.pickBtn.addEventListener('click', () => D.fileInput.click());
