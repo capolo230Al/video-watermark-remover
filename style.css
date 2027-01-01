@@ -37,7 +37,6 @@ body {
 .muted { color: var(--muted); }
 .hint { color: var(--muted); font-size: 0.875rem; margin: 0.5rem 0 0; }
 
-/* Header */
 .top {
   display: flex;
   align-items: center;
@@ -72,7 +71,6 @@ body {
 
 main { max-width: 1200px; margin: 0 auto; padding: 0 24px 48px; }
 
-/* Intro */
 .intro { padding: 32px 0 20px; max-width: 65ch; }
 .intro h1 {
   margin: 0 0 0.5rem;
@@ -82,7 +80,6 @@ main { max-width: 1200px; margin: 0 auto; padding: 0 24px 48px; }
 }
 .intro p { margin: 0; color: var(--muted); }
 
-/* Workspace */
 .workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
@@ -197,7 +194,6 @@ main { max-width: 1200px; margin: 0 auto; padding: 0 24px 48px; }
   overflow-wrap: anywhere;
 }
 
-/* Panel */
 .panel {
   background: var(--panel);
   border: 1px solid var(--line);
@@ -215,6 +211,8 @@ main { max-width: 1200px; margin: 0 auto; padding: 0 24px 48px; }
   font-weight: 600;
 }
 .panelBlock + .panelBlock { border-top: 1px solid var(--line); padding-top: 16px; }
+.setting + .setting { margin-top: 16px; }
+.setting .hint { margin-top: 6px; }
 
 .regionList { list-style: none; margin: 0 0 10px; padding: 0; }
 .regionList li {
@@ -281,7 +279,6 @@ select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .manualForm input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .manualForm button { grid-column: 1 / -1; }
 
-/* Buttons */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -308,7 +305,6 @@ select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .actions { display: flex; flex-direction: column; gap: 10px; }
 .actions .btn { width: 100%; }
 
-/* Progress */
 .bar {
   height: 6px;
   border-radius: 3px;
@@ -345,7 +341,6 @@ select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   font-size: 0.75rem;
 }
 
-/* Notices */
 .notice {
   padding: 10px 12px;
   border-radius: var(--radius-ui);
@@ -355,7 +350,6 @@ select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 }
 .notice.warn { border-color: var(--warn); background: var(--warn-soft); }
 
-/* Info */
 .info {
   display: grid;
   grid-template-columns: 1.2fr 1fr;
