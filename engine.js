@@ -3,7 +3,7 @@
 
   const {
     D, S, CDNS, QUALITY, setState, showError, showWarning, clearNotice,
-    setIndeterminate, setProgress, onLog, onProgress, videoDims,
+    setIndeterminate, setProgress, onLog, onProgress, videoDims, processReady,
   } = window.WM;
 
   function loadScript(url) {
@@ -86,8 +86,22 @@
     return chains.join(';');
   }
 
+  function buildCloneGraph(t, s) {
+    const { W, H } = videoDims();
+    const odd = (W % 2 || H % 2);
+    const aExpr = 'min(255,min(min(X,W-1-X),min(Y,H-1-Y))*51)';
+    const geq = "geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='" + aExpr + "'";
+    const chains = [
+      '[0:v]split[b1][b2]',
+      '[b2]crop=' + s.w + ':' + s.h + ':' + s.x + ':' + s.y + ',scale=' + t.w + ':' + t.h + ',format=yuva420p,' + geq + '[sp]',
+      '[b1][sp]overlay=' + t.x + ':' + t.y + '[o0]',
+    ];
+    chains.push(odd ? '[o0]scale=trunc(iw/2)*2:trunc(ih/2)*2[v]' : '[o0]null[v]');
+    return chains.join(';');
+  }
+
   async function process() {
-    if (S.state !== 'edit' || S.regions.length === 0 || !S.file) return;
+    if (S.state !== 'edit' || !processReady() || !S.file) return;
     clearNotice();
     S.cancelled = false;
     const cancelPromise = new Promise((_, reject) => { S.cancelReject = reject; });
@@ -107,11 +121,13 @@
       await S.engine.writeFile(inName, await window.FFmpegUtil.fetchFile(S.file));
       if (S.cancelled) throw new DOMException('Отменено', 'AbortError');
       const q = QUALITY[D.qualitySel.value] || QUALITY.balanced;
-      const grain = parseInt(D.grainSel.value, 10) || 0;
+      const graph = S.mode === 'clone'
+        ? buildCloneGraph(S.regions[0], S.regions[1])
+        : buildGraph(parseInt(D.grainSel.value, 10) || 0);
       setProgress(0, 'Обработка: 0%');
       const execPromise = S.engine.exec([
         '-i', inName,
-        '-filter_complex', buildGraph(grain),
+        '-filter_complex', graph,
         '-map', '[v]', '-map', '0:a?',
         '-c:v', 'libx264', '-preset', q.preset, '-crf', String(q.crf),
         '-pix_fmt', 'yuv420p',
