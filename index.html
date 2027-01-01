@@ -48,7 +48,7 @@
             <input id="seek" type="range" min="0" max="0" step="0.05" value="0" aria-label="Позиция воспроизведения">
           </div>
           <p id="fileMeta" class="filemeta mono"></p>
-          <p class="hint">Растяните рамку поверх знака. Можно выделить несколько областей. Клик по видео ставит паузу.</p>
+          <p class="hint">Выделяйте рамку вплотную к знаку: чем меньше область, тем чище результат. Несколько областей можно объединить. Клик по видео ставит паузу.</p>
         </div>
 
         <div id="result" hidden>
@@ -80,12 +80,24 @@
         </section>
 
         <section id="settingsBlock" class="panelBlock">
-          <h2><label for="quality">Качество результата</label></h2>
-          <select id="quality">
-            <option value="fast">Быстрее, файл крупнее</option>
-            <option value="balanced" selected>Баланс скорости и качества</option>
-            <option value="best">Лучшее качество, медленнее</option>
-          </select>
+          <div class="setting">
+            <h2><label for="quality">Качество результата</label></h2>
+            <select id="quality">
+              <option value="fast">Быстрее, файл крупнее</option>
+              <option value="balanced" selected>Баланс скорости и качества</option>
+              <option value="best">Лучшее качество, медленнее</option>
+            </select>
+          </div>
+          <div class="setting">
+            <h2><label for="grain">Зерно после удаления</label></h2>
+            <select id="grain">
+              <option value="0">Выключено</option>
+              <option value="4">Слабое</option>
+              <option value="7" selected>Среднее</option>
+              <option value="12">Сильное</option>
+            </select>
+            <p class="hint">Возвращает текстуру в очищенную область, чтобы не было «мыла». Если исходник гладкий, без зерна, выключите.</p>
+          </div>
         </section>
 
         <div class="actions">
