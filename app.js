@@ -10,7 +10,7 @@
     playBtn: $('playBtn'), timeLabel: $('timeLabel'), seek: $('seek'),
     fileMeta: $('fileMeta'),
     regionList: $('regionList'), noRegions: $('noRegions'), clearBtn: $('clearBtn'),
-    manualForm: $('manualForm'), qualitySel: $('quality'),
+    manualForm: $('manualForm'), qualitySel: $('quality'), grainSel: $('grain'),
     processBtn: $('processBtn'), downloadBtn: $('downloadBtn'), resetBtn: $('resetBtn'),
     progressWrap: $('progressWrap'), barFill: $('barFill'), progressLabel: $('progressLabel'),
     cancelBtn: $('cancelBtn'),
