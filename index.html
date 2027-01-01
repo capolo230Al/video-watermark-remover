@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Чистый кадр: удаление водяных знаков с видео</title>
+  <meta name="description" content="Удаление водяных знаков и логотипов с видео прямо в браузере. Выделите знак рамкой, скачайте результат. Файлы никуда не загружаются.">
+  <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><i class="ph ph-film-slate" aria-hidden="true"></i><span>Чистый кадр</span></div>
+    <nav class="topnav">
+      <a href="#how">Как это работает</a>
+      <a href="https://github.com/capolo230Al/video-watermark-remover" rel="noopener"><i class="ph ph-github-logo" aria-hidden="true"></i><span>GitHub</span></a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="intro">
+      <h1>Удалите водяной знак с видео</h1>
+      <p>Выделите знак рамкой, остальное сделает обработчик. Всё происходит на вашем устройстве: файл никуда не отправляется.</p>
+    </section>
+
+    <section class="workspace" aria-label="Рабочая область">
+      <div class="stage">
+        <div id="dropzone" class="dropzone">
+          <i class="ph ph-upload-simple" aria-hidden="true"></i>
+          <p class="lead">Перетащите видео сюда</p>
+          <button id="pickBtn" class="btn primary" type="button">Выбрать файл</button>
+          <p class="hint">MP4, WebM, MOV. Желательно до 300 МБ.</p>
+          <input type="file" id="fileInput" accept="video/*,.mkv,.avi,.mov,.m4v,.ts" hidden>
+        </div>
+
+        <div id="editor" hidden>
+          <div class="videoWrap" id="videoWrap">
+            <video id="srcVideo" playsinline preload="metadata"></video>
+            <div id="overlay" class="overlay" tabindex="0" role="application"
+                 aria-label="Область видео. Растяните рамку мышью или пальцем поверх водяного знака. Точные координаты можно задать в панели справа."></div>
+          </div>
+          <div class="controls">
+            <button id="playBtn" class="iconbtn" type="button" aria-label="Воспроизвести"><i class="ph ph-play" aria-hidden="true"></i></button>
+            <span id="timeLabel" class="mono">0:00 / 0:00</span>
+            <input id="seek" type="range" min="0" max="0" step="0.05" value="0" aria-label="Позиция воспроизведения">
+          </div>
+          <p id="fileMeta" class="filemeta mono"></p>
+          <p class="hint">Растяните рамку поверх знака. Можно выделить несколько областей. Клик по видео ставит паузу.</p>
+        </div>
+
+        <div id="result" hidden>
+          <div class="videoWrap">
+            <video id="outVideo" controls playsinline></video>
+          </div>
+          <p class="hint">Готово. Проверьте результат и скачайте файл кнопкой в панели.</p>
+        </div>
+      </div>
+
+      <aside id="panel" class="panel" hidden>
+        <div id="errorBox" class="notice" role="alert" hidden></div>
+
+        <section id="regionsBlock" class="panelBlock">
+          <h2>Области удаления</h2>
+          <ul id="regionList" class="regionList"></ul>
+          <p id="noRegions" class="muted">Пока пусто. Растяните рамку на видео.</p>
+          <button id="clearBtn" class="btn ghost" type="button"><i class="ph ph-trash" aria-hidden="true"></i>Очистить</button>
+          <details class="manual">
+            <summary>Задать точные координаты</summary>
+            <form id="manualForm" class="manualForm">
+              <label>X<input id="mX" type="number" min="0" step="1" value="0" required></label>
+              <label>Y<input id="mY" type="number" min="0" step="1" value="0" required></label>
+              <label>Ширина<input id="mW" type="number" min="2" step="1" value="120" required></label>
+              <label>Высота<input id="mH" type="number" min="2" step="1" value="48" required></label>
+              <button class="btn ghost" type="submit">Добавить</button>
+            </form>
+          </details>
+        </section>
+
+        <section id="settingsBlock" class="panelBlock">
+          <h2><label for="quality">Качество результата</label></h2>
+          <select id="quality">
+            <option value="fast">Быстрее, файл крупнее</option>
+            <option value="balanced" selected>Баланс скорости и качества</option>
+            <option value="best">Лучшее качество, медленнее</option>
+          </select>
+        </section>
+
+        <div class="actions">
+          <button id="processBtn" class="btn primary" type="button" disabled><i class="ph ph-eraser" aria-hidden="true"></i>Удалить знак</button>
+          <a id="downloadBtn" class="btn primary" hidden><i class="ph ph-download-simple" aria-hidden="true"></i>Скачать MP4</a>
+          <button id="resetBtn" class="btn ghost" type="button"><i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i>Другое видео</button>
+        </div>
+
+        <div id="progressWrap" hidden>
+          <div class="bar"><div id="barFill"></div></div>
+          <p id="progressLabel" class="mono" aria-live="polite"></p>
+          <button id="cancelBtn" class="btn ghost" type="button">Отменить</button>
+        </div>
+
+        <details id="logDetails">
+          <summary>Журнал обработки</summary>
+          <pre id="log" class="mono"></pre>
+        </details>
+      </aside>
+    </section>
+
+    <section class="info" id="how">
+      <div>
+        <h2>Как это работает</h2>
+        <ol class="steps">
+          <li><strong>Загрузите видео.</strong> Файл открывается локально, без загрузки на сервер.</li>
+          <li><strong>Выделите знак.</strong> Растяните рамку поверх логотипа или надписи. Несколько областей можно объединить за один проход.</li>
+          <li><strong>Скачайте результат.</strong> Обработчик заполняет область окружающим фоном и отдаёт готовый MP4 со звуком.</li>
+        </ol>
+      </div>
+      <div>
+        <h2>Что учесть</h2>
+        <ul class="limits">
+          <li>Движок обработки весит около 32 МБ и скачивается один раз при первом запуске.</li>
+          <li>Скорость зависит от устройства: минутный ролик в 1080p может обрабатываться несколько минут.</li>
+          <li>На выходе всегда MP4 (H.264 и AAC). Звук сохраняется.</li>
+          <li>На пёстром или движущемся фоне вместо знака может остаться слегка размытый участок.</li>
+          <li>Очень большие файлы могут не поместиться в память браузера.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Удаляйте знаки только с видео, на которые у вас есть права: собственные записи, купленные стоки, черновики с водяным знаком редактора.</p>
+    <p class="tech">Работает на ffmpeg.wasm. Обработка полностью в браузере, без сервера.</p>
+  </footer>
+
+  <noscript><p class="noscript">Для работы сайта нужен включённый JavaScript.</p></noscript>
+</body>
+</html>
