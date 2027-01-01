@@ -1,0 +1,143 @@
+(() => {
+  'use strict';
+
+  const {
+    D, S, CDNS, QUALITY, setState, showError, showWarning, clearNotice,
+    setIndeterminate, setProgress, onLog, onProgress, videoDims,
+  } = window.WM;
+
+  function loadScript(url) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      const timer = setTimeout(() => reject(new Error('Таймаут загрузки ' + url)), 45000);
+      s.src = url;
+      s.onload = () => { clearTimeout(timer); resolve(); };
+      s.onerror = () => { clearTimeout(timer); reject(new Error('Не удалось загрузить ' + url)); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function onEngineDownload({ total, received }) {
+    if (S.state !== 'busy' || S.phase !== 'engine') return;
+    if (total > 0) {
+      setProgress(received / total, 'Загрузка движка: ' + Math.round(received / total * 100) + '%');
+    } else {
+      setIndeterminate(true);
+      D.progressLabel.textContent = 'Загрузка движка: ' + (received / 1048576).toFixed(1) + ' МБ';
+    }
+  }
+
+  async function ensureEngine() {
+    if (S.engineReady && S.engine) return;
+    if (S.engineLoading) return S.engineLoading;
+    S.engineLoading = (async () => {
+      let lastErr = null;
+      for (const cdn of CDNS) {
+        let f = null;
+        try {
+          if (!window.FFmpegWASM) await loadScript(cdn.ff + '/ffmpeg.js');
+          if (!window.FFmpegUtil) await loadScript(cdn.util + '/index.js');
+          const { toBlobURL } = window.FFmpegUtil;
+          f = new window.FFmpegWASM.FFmpeg();
+          f.on('log', onLog);
+          f.on('progress', onProgress);
+          const coreURL = await toBlobURL(cdn.core + '/ffmpeg-core.js', 'text/javascript');
+          const wasmURL = await toBlobURL(cdn.core + '/ffmpeg-core.wasm', 'application/wasm', true, onEngineDownload);
+          const classWorkerURL = await toBlobURL(cdn.ff + '/814.ffmpeg.js', 'text/javascript');
+          await f.load({ coreURL, wasmURL, classWorkerURL });
+          S.engine = f;
+          S.engineReady = true;
+          return;
+        } catch (e) {
+          lastErr = e;
+          try { if (f) f.terminate(); } catch (_) { /* noop */ }
+        }
+      }
+      throw new Error('Не удалось загрузить движок обработки. Проверьте интернет-соединение и попробуйте ещё раз. ' + (lastErr ? lastErr.message : ''));
+    })();
+    try {
+      await S.engineLoading;
+    } finally {
+      S.engineLoading = null;
+    }
+  }
+
+  function buildFilter() {
+    let chain = S.regions.map((r) => 'delogo=x=' + r.x + ':y=' + r.y + ':w=' + r.w + ':h=' + r.h).join(',');
+    const { W, H } = videoDims();
+    if (W % 2 || H % 2) chain += ',scale=trunc(iw/2)*2:trunc(ih/2)*2';
+    return chain;
+  }
+
+  async function process() {
+    if (S.state !== 'edit' || S.regions.length === 0 || !S.file) return;
+    clearNotice();
+    S.cancelled = false;
+    const cancelPromise = new Promise((_, reject) => { S.cancelReject = reject; });
+    cancelPromise.catch(() => {});
+    setState('busy');
+    D.srcVideo.pause();
+    S.phase = 'engine';
+    setIndeterminate(true);
+    D.progressLabel.textContent = 'Подготовка движка…';
+    try {
+      await ensureEngine();
+      if (S.cancelled) throw new DOMException('Отменено', 'AbortError');
+      S.phase = 'encode';
+      setProgress(0, 'Подготовка файла…');
+      const ext = ((S.file.name.split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '')) || 'mp4';
+      const inName = 'input.' + ext;
+      await S.engine.writeFile(inName, await window.FFmpegUtil.fetchFile(S.file));
+      if (S.cancelled) throw new DOMException('Отменено', 'AbortError');
+      const q = QUALITY[D.qualitySel.value] || QUALITY.balanced;
+      setProgress(0, 'Обработка: 0%');
+      const execPromise = S.engine.exec([
+        '-i', inName,
+        '-vf', buildFilter(),
+        '-c:v', 'libx264', '-preset', q.preset, '-crf', String(q.crf),
+        '-pix_fmt', 'yuv420p',
+        '-c:a', 'aac', '-b:a', '160k',
+        '-movflags', '+faststart',
+        'output.mp4',
+      ]);
+      execPromise.catch(() => {});
+      const code = await Promise.race([execPromise, cancelPromise]);
+      if (code !== 0) {
+        throw new Error('Обработка не удалась (код ' + code + '). Подробности в журнале ниже.');
+      }
+      const data = await S.engine.readFile('output.mp4');
+      if (!data || !data.length) throw new Error('Результат пуст. Подробности в журнале ниже.');
+      if (S.outURL) URL.revokeObjectURL(S.outURL);
+      S.outURL = URL.createObjectURL(new Blob([data], { type: 'video/mp4' }));
+      D.outVideo.src = S.outURL;
+      D.downloadBtn.href = S.outURL;
+      D.downloadBtn.download = S.file.name.replace(/\.[^.]+$/, '') + '-bez-znaka.mp4';
+      try {
+        await S.engine.deleteFile(inName);
+        await S.engine.deleteFile('output.mp4');
+      } catch (_) { /* noop */ }
+      setState('done');
+    } catch (err) {
+      if (S.cancelled || (err && err.name === 'AbortError')) {
+        showWarning('Обработка отменена.');
+      } else {
+        showError((err && err.message) ? err.message : 'Неизвестная ошибка обработки.');
+      }
+      setState('edit');
+    } finally {
+      S.phase = null;
+      S.cancelReject = null;
+    }
+  }
+
+  D.cancelBtn.addEventListener('click', () => {
+    if (S.state !== 'busy') return;
+    S.cancelled = true;
+    if (S.cancelReject) S.cancelReject(new DOMException('Отменено', 'AbortError'));
+    try { if (S.engine) S.engine.terminate(); } catch (_) { /* noop */ }
+    S.engine = null;
+    S.engineReady = false;
+  });
+
+  D.processBtn.addEventListener('click', process);
+})();
