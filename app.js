@@ -11,6 +11,7 @@
     fileMeta: $('fileMeta'),
     regionList: $('regionList'), noRegions: $('noRegions'), clearBtn: $('clearBtn'),
     manualForm: $('manualForm'), qualitySel: $('quality'), grainSel: $('grain'),
+    modeSel: $('mode'), grainWrap: $('grainWrap'), modeHint: $('modeHint'), drawHint: $('drawHint'),
     processBtn: $('processBtn'), downloadBtn: $('downloadBtn'), resetBtn: $('resetBtn'),
     progressWrap: $('progressWrap'), barFill: $('barFill'), progressLabel: $('progressLabel'),
     cancelBtn: $('cancelBtn'),
@@ -38,7 +39,7 @@
   const SIZE_WARN = 300 * 1024 * 1024;
 
   const S = {
-    state: 'empty', file: null, srcURL: null, outURL: null,
+    state: 'empty', mode: 'delogo', file: null, srcURL: null, outURL: null,
     regions: [], draft: null, draftEl: null, drawing: false,
     engine: null, engineReady: false, engineLoading: null,
     phase: null, cancelled: false, cancelReject: null,
@@ -54,7 +55,7 @@
     D.regionsBlock.hidden = next === 'done';
     D.settingsBlock.hidden = next === 'done';
     D.processBtn.hidden = next !== 'edit';
-    D.processBtn.disabled = next !== 'edit' || S.regions.length === 0;
+    D.processBtn.disabled = next !== 'edit' || !processReady();
     D.progressWrap.hidden = next !== 'busy';
     D.downloadBtn.hidden = next !== 'done';
     D.resetBtn.hidden = next === 'empty' || next === 'busy';
@@ -125,10 +126,14 @@
     return { W: D.srcVideo.videoWidth, H: D.srcVideo.videoHeight };
   }
 
+  function processReady() {
+    return S.mode === 'clone' ? S.regions.length >= 2 : S.regions.length >= 1;
+  }
+
   window.WM = {
     D, S, CDNS, QUALITY, SIZE_WARN,
     setState, showError, showWarning, clearNotice,
     setIndeterminate, setProgress, onLog, onProgress,
-    fmtTime, fmtSize, videoDims,
+    fmtTime, fmtSize, videoDims, processReady,
   };
 })();
